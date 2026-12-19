@@ -1,0 +1,57 @@
+# Chat With Your Documents
+
+Upload a PDF or text file and ask questions in plain English. Every answer cites the exact passage it came from, and Claude says so when the answer isn't in the documents. A sample tenant handbook (Lignum Vitae Court, fictional) is loaded so visitors can try it straight away.
+
+Part of Tajé Thomas's AI portfolio. Powered by Claude.
+
+**Live demo:** https://taje-docs-chat.vercel.app  
+**Portfolio pillar:** AI & Software Systems  
+**More of my work:** [all projects](https://github.com/tret234/Taje_P_A_Thomas_AI_Systems_Portfolio)
+
+![Screenshot](docs/screenshot.jpg)
+
+## How it works
+
+- Files are split into overlapping chunks and indexed with BM25 keyword search (no vector database needed).
+- The top passages go to Claude with numbered markers; the answer cites them as [1], [2], and the page shows each source with its page number.
+- Each visitor's uploads are kept with their session in Postgres for 2 hours, then removed (max 3 files, 4 MB each, the most Vercel accepts in one request). The original files are not kept, only their text.
+- Supports PDF, TXT, MD and CSV. Scanned PDFs need OCR first.
+
+## Run it locally
+
+```bash
+npm install
+cp .env.example .env   # then add your ANTHROPIC_API_KEY
+export $(grep -v '^#' .env | xargs)   # or set the variables another way
+npm start
+```
+
+Open http://localhost:3002
+
+## Settings
+
+See `.env.example`. `ANTHROPIC_API_KEY` and `DATABASE_URL` are required.
+
+## API
+
+- `GET /api/docs?sessionId=`
+- `POST /api/upload?sessionId=` (multipart field `file`)
+- `DELETE /api/docs/:id?sessionId=`
+- `POST /api/ask` {sessionId, question, history?}
+- `GET /health`
+
+## Deploy
+
+Import this repository into Vercel as a new project and leave **Root Directory** empty. Add `ANTHROPIC_API_KEY` (your Claude key) and `DATABASE_URL` (a Neon pooled connection string), then deploy. The app creates its own tables on the first visit. Optional: `CLAUDE_MODEL`, `RATE_LIMIT_MAX` and `RATE_LIMIT_WINDOW_MIN`.
+
+## Rebuild or extend it with Claude Code
+
+`CLAUDE_CODE_PROMPT.md` has the prompt that describes this app, ready to paste into Claude Code.
+
+## Built with
+
+| | |
+|---|---|
+| **Languages** | JavaScript, HTML, CSS, SQL |
+| **Tools** | Node.js 24, Express 5, Anthropic SDK (Claude API), Neon Postgres (pg), Vercel Functions, Multer uploads, unpdf (PDF text), BM25 keyword search |
+| **Architecture** | Upload (Multer) → PDF and text extraction (unpdf) and chunking → BM25 search picks the best passages → Claude answers with numbered sources → Neon Postgres (documents and chat sessions) |

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ask Your Docs · Tajé Thomas AI Portfolio</title>
+  <meta name="theme-color" content="#0a0e1c" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" />
+  <link rel="stylesheet" href="base.css" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="hero">
+    <nav class="nav">
+      <a class="brand" href="/"><span class="mark">T</span><span>Tajé Thomas <b>AI Portfolio</b></span></a>
+      <div class="nav-right"><span class="live-pill"><i></i>Live demo</span><span class="by">Powered by Claude</span></div>
+    </nav>
+    <div class="hero-inner">
+      <div>
+        <span class="eyebrow">02 · Knowledge assistant</span>
+        <h1>Chat with your <span class="grad">documents</span></h1>
+        <p class="lead">Upload a handbook, policy or price list and ask questions in plain English. Every answer cites the page it came from.</p>
+        <ul class="hero-points"><li>PDF, TXT and Markdown</li><li>Answers with sources</li><li>Says so when it doesn't know</li></ul>
+      </div>
+    </div>
+  </header>
+
+  <main class="page wrap">
+    <aside class="side card">
+      <h2 class="section-title">Your library</h2>
+      <label class="drop" id="drop">
+        <input type="file" id="file" accept=".pdf,.txt,.md,.csv,application/pdf,text/plain" hidden />
+        <span class="drop-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m6 10 6-6 6 6"/><path d="M4 20h16"/></svg>
+        </span>
+        <strong>Drop a file or click to upload</strong>
+        <span class="muted small">PDF, TXT or MD · up to 4 MB</span>
+      </label>
+      <div id="uploadStatus" class="upload-status muted small"></div>
+
+      <h2 class="section-title">Documents</h2>
+      <ul id="docs" class="docs">
+        <li class="skeleton" style="height:42px"></li>
+      </ul>
+      <p class="hint muted small">A sample tenant handbook for a fictional apartment complex is loaded so you can try it right away.</p>
+    </aside>
+
+    <section class="chat card">
+      <div class="chat-head">
+        <div class="bot-badge" aria-hidden="true">✦</div>
+        <div><strong>Docs assistant</strong><span class="muted small">Answers only from your documents</span></div>
+      </div>
+      <div id="thread" class="thread">
+        <div class="welcome">
+          <div class="welcome-icon" aria-hidden="true">📚</div>
+          <h2>Ask anything about your documents</h2>
+          <p class="muted">Try one of these to see cited answers.</p>
+          <div class="suggest" id="suggest">
+            <button>When is rent due, and what's the late fee?</button>
+            <button>Can I keep a dog?</button>
+            <button>How do I report a leak at night?</button>
+            <button>How much notice do I need to give to move out?</button>
+            <button>What's the wifi password?</button>
+          </div>
+        </div>
+      </div>
+      <form id="form" class="ask">
+        <div class="ask-box">
+          <textarea id="q" rows="1" maxlength="800" placeholder="Ask a question about your documents..." aria-label="Your question"></textarea>
+          <button class="btn" id="askBtn">Ask
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+          </button>
+        </div>
+        <div class="ask-hint muted small">Enter to send · Shift + Enter for a new line</div>
+      </form>
+    </section>
+  </main>
+  <footer class="site-footer"><span><span class="mark sm">T</span>Built by <strong>Tajé Thomas</strong> · AI automation portfolio</span><span>Powered by Claude · All demo data is fictional</span></footer>
+  <script src="app.js"></script>
+</body>
+</html>
