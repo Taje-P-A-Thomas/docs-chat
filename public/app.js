@@ -63,7 +63,14 @@ function formatAnswer(text, id) {
 }
 
 function addQuestion(text) {
-  thread.querySelector('.welcome')?.remove();
+  const welcome = thread.querySelector('.welcome');
+  if (welcome) {
+    // Keep the sample questions available: move the chips into a row above the question box.
+    const chips = document.getElementById('suggest');
+    const bar = document.getElementById('suggestBar');
+    if (chips && bar) { bar.appendChild(chips); bar.hidden = false; }
+    welcome.remove();
+  }
   const el = document.createElement('div');
   el.className = 'q';
   el.textContent = text;

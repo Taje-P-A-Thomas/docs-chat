@@ -53,3 +53,7 @@
 .ask-box:focus-within { border-color: var(--brand); box-shadow: var(--ring); background: #fff; }
 .ask textarea { flex: 1; resize: none; border: 0; background: transparent; padding: 8px 0; outline: none; max-height: 140px; line-height: 1.5; }
 .ask-hint { margin-top: 6px; padding-left: 4px; }
+.suggest-bar:not([hidden]) { display: flex; align-items: center; gap: 8px; padding: 10px 18px 0; border-top: 1px solid var(--line-2); background: #fff; }
+.suggest-bar:not([hidden]) + .ask { border-top: 0; }
+.suggest-bar .suggest { flex: 1; min-width: 0; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: thin; }
+.suggest-bar .suggest button { flex: none; white-space: nowrap; padding: 6px 12px; font-size: 12.5px; box-shadow: none; }

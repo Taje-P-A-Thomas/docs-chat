@@ -5,7 +5,8 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
-const { MODEL, getClient, textOf, errorHandler } = require('./lib/claude');
+const { MODEL, getClient, textOf, errorHandler, useDemo, aiStatus } = require('./lib/claude');
+useDemo(require('./demo'));
 const { rateLimit } = require('./lib/ratelimit');
 const { report } = require('./lib/dashboard');
 const { createSessions, dataMiddleware } = require('./lib/store');
@@ -80,7 +81,7 @@ const app = express();
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '100kb' }));
 app.use(express.static(path.join(__dirname, 'public'))); // local only: on Vercel, public/ is served by the CDN
-app.get('/api/ai-status', (req, res) => res.json({ ai: Boolean(process.env.ANTHROPIC_API_KEY) }));
+app.get('/api/ai-status', (req, res) => res.json(aiStatus()));
 app.use(dataMiddleware());
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_FILE_MB * 1024 * 1024, files: 1 } });
 
