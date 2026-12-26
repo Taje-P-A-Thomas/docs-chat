@@ -1,5 +1,5 @@
 {
-  "name": "taje-docs-chat",
+  "name": "docs-chat",
   "version": "1.0.0",
   "private": true,
   "description": "Chat with your documents (RAG) demo: upload PDFs and get cited answers from Claude",
