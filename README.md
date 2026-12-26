@@ -1,5 +1,7 @@
 # Chat With Your Documents
 
+![CI](https://github.com/Taje-P-A-Thomas/docs-chat/actions/workflows/ci.yml/badge.svg)
+
 Upload a PDF or text file and ask questions in plain English. Every answer cites the exact passage it came from, and Claude says so when the answer isn't in the documents. A sample tenant handbook (Lignum Vitae Court, fictional) is loaded so visitors can try it straight away.
 
 Part of Tajé Thomas's AI portfolio. Powered by Claude.
@@ -67,3 +69,8 @@ Import this repository into Vercel as a new project and leave **Root Directory**
 | **Languages** | JavaScript, HTML, CSS, SQL |
 | **Tools** | Node.js 24, Express 5, Anthropic SDK (Claude API), Neon Postgres (pg), Vercel Functions, Multer uploads, unpdf (PDF text), BM25 keyword search |
 | **Architecture** | Upload (Multer) → PDF and text extraction (unpdf) and chunking → BM25 search picks the best passages → Claude answers with numbered sources → Neon Postgres (documents and chat sessions) |
+
+## Checks
+
+- `npm run lint` and `npm run format:check`: ESLint and Prettier
+- `npm test`: unit tests, plus the end-to-end smoke test when `TEST_DATABASE_URL` points at an empty Postgres database (CI runs it on Postgres 16)
