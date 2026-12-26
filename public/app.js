@@ -14,12 +14,13 @@ let sessionId;
 try { sessionId = sessionStorage.getItem('docs-session') || newId(); sessionStorage.setItem('docs-session', sessionId); }
 catch { sessionId = newId(); }
 
+const countOf = (d) => `${d.pages} ${d.unit === 'section' ? 'section' : 'page'}${d.pages === 1 ? '' : 's'}`;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 function renderDocs(docs) {
   docsEl.innerHTML = docs.map((d) => `
     <li><span>${d.sample ? '📘' : '📄'}</span><span class="name" title="${esc(d.name)}">${esc(d.name)}</span>
-    <span class="muted small">${d.pages}p</span><button data-id="${esc(d.id)}" title="Remove">✕</button></li>`).join('')
+    <span class="muted small">${countOf(d)}</span><button data-id="${esc(d.id)}" title="Remove" aria-label="Remove ${esc(d.name)}">✕</button></li>`).join('')
     || '<li class="muted">No documents. Upload one to start.</li>';
 }
 async function loadDocs() {
@@ -44,7 +45,7 @@ async function uploadFile(file) {
     const res = await fetch(`/api/upload?sessionId=${encodeURIComponent(sessionId)}`, { method: 'POST', body: fd });
     const data = await res.json().catch(() => ({ error: res.status === 413 ? 'File too large (max 4 MB).' : 'Upload failed. Please try again.' }));
     if (!res.ok) throw new Error(data.error);
-    uploadStatus.textContent = `✅ Added ${data.doc.name} (${data.doc.pages} pages, ${data.doc.chunks} sections indexed)`;
+    uploadStatus.textContent = `✅ Added ${data.doc.name} (${countOf(data.doc)}, ${data.doc.chunks} passages indexed)`;
     loadDocs();
   } catch (e) {
     uploadStatus.textContent = `⚠️ ${e.message}`;
@@ -56,10 +57,34 @@ fileEl.addEventListener('change', () => uploadFile(fileEl.files[0]));
 ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
 drop.addEventListener('drop', (e) => uploadFile(e.dataTransfer.files[0]));
 
+// Answers can use simple markdown: **bold**, "- " or "1. " lists, blank lines between paragraphs.
+// Everything is escaped first and only fixed tags are added, so no HTML from an answer ever runs.
+const mdInline = (s) => s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>').replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, '$1<em>$2</em>');
+const md = (src) => {
+  let out = ''; let list = null; let para = [];
+  const flush = () => { if (para.length) { out += `<p>${para.map(mdInline).join('<br>')}</p>`; para = []; } };
+  const close = () => { if (list) { out += `</${list}>`; list = null; } };
+  for (const raw of esc(src ?? '').replace(/\r/g, '').split('\n')) {
+    const line = raw.trim();
+    const m = line.match(/^(?:([-*•])|(\d{1,2})[.)])\s+(.+)$/);
+    if (m) {
+      flush();
+      const tag = m[1] ? 'ul' : 'ol';
+      if (list !== tag) { close(); out += `<${tag}>`; list = tag; }
+      out += `<li>${mdInline(m[3])}</li>`;
+      continue;
+    }
+    close();
+    if (!line) { flush(); continue; }
+    const h = line.match(/^#{1,6}\s+(.+)$/);
+    para.push(h ? `**${h[1].replace(/\*\*/g, '')}**` : line);
+  }
+  flush(); close();
+  return out;
+};
 function formatAnswer(text, id) {
-  return esc(text)
-    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/\[(\d+)\]/g, `<button class="cite" data-target="${id}-src-$1">$1</button>`);
+  // Citation markers [n] become buttons that jump to the excerpt they came from.
+  return md(text).replace(/\[(\d+)\]/g, `<button class="cite" data-target="${id}-src-$1" aria-label="Show source $1">$1</button>`);
 }
 
 function addQuestion(text) {
@@ -92,7 +117,7 @@ function addAnswer(data) {
   const shown = cited.length ? cited : data.sources.slice(0, 3);
   el.innerHTML = `<div class="body">${formatAnswer(data.answer, id)}</div>
     ${shown.length ? `<details class="sources" ${cited.length ? 'open' : ''}><summary>Sources (${shown.length})</summary>
-      ${shown.map((s) => `<div class="src" id="${id}-src-${s.n}"><div class="src-head">[${s.n}] ${esc(s.doc)} · page ${s.page}</div>${esc(s.text.length > 420 ? `${s.text.slice(0, 420)}...` : s.text)}</div>`).join('')}
+      ${shown.map((s) => `<div class="src" id="${id}-src-${s.n}"><div class="src-head">[${s.n}] ${esc(s.doc)} · ${esc(s.unit || 'page')} ${s.page}</div>${esc(s.text.length > 420 ? `${s.text.slice(0, 420)}...` : s.text)}</div>`).join('')}
     </details>` : ''}`;
   thread.appendChild(el);
   thread.scrollTop = thread.scrollHeight;

@@ -36,7 +36,7 @@ function parseRequest(body) {
   const ctx = (qi >= 0 ? text.slice(0, qi) : '').replace(/^DOCUMENT EXCERPTS:\s*/, '');
   const excerpts = [];
   if (!/^NO RELEVANT EXCERPTS FOUND/.test(ctx.trim())) {
-    const heads = [...ctx.matchAll(/^\[(\d+)\] \((.*), page (\d+)\)$/gm)];
+    const heads = [...ctx.matchAll(/^\[(\d+)\] \((.*), (?:page|section) (\d+)\)$/gm)];
     heads.forEach((m, i) => {
       const start = m.index + m[0].length;
       const end = i + 1 < heads.length ? heads[i + 1].index : ctx.length;
