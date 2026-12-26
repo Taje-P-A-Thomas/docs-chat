@@ -11,17 +11,26 @@ let busy = false;
 
 const newId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
 let sessionId;
-try { sessionId = sessionStorage.getItem('docs-session') || newId(); sessionStorage.setItem('docs-session', sessionId); }
-catch { sessionId = newId(); }
+try {
+  sessionId = sessionStorage.getItem('docs-session') || newId();
+  sessionStorage.setItem('docs-session', sessionId);
+} catch {
+  sessionId = newId();
+}
 
 const countOf = (d) => `${d.pages} ${d.unit === 'section' ? 'section' : 'page'}${d.pages === 1 ? '' : 's'}`;
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const esc = (s) =>
+  String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 function renderDocs(docs) {
-  docsEl.innerHTML = docs.map((d) => `
+  docsEl.innerHTML =
+    docs
+      .map(
+        (d) => `
     <li><span>${d.sample ? '📘' : '📄'}</span><span class="name" title="${esc(d.name)}">${esc(d.name)}</span>
-    <span class="muted small">${countOf(d)}</span><button data-id="${esc(d.id)}" title="Remove" aria-label="Remove ${esc(d.name)}">✕</button></li>`).join('')
-    || '<li class="muted">No documents. Upload one to start.</li>';
+    <span class="muted small">${countOf(d)}</span><button data-id="${esc(d.id)}" title="Remove" aria-label="Remove ${esc(d.name)}">✕</button></li>`,
+      )
+      .join('') || '<li class="muted">No documents. Upload one to start.</li>';
 }
 async function loadDocs() {
   const res = await fetch(`/api/docs?sessionId=${encodeURIComponent(sessionId)}`);
@@ -30,20 +39,27 @@ async function loadDocs() {
 docsEl.addEventListener('click', async (e) => {
   const id = e.target.dataset?.id;
   if (!id) return;
-  const res = await fetch(`/api/docs/${encodeURIComponent(id)}?sessionId=${encodeURIComponent(sessionId)}`, { method: 'DELETE' });
+  const res = await fetch(`/api/docs/${encodeURIComponent(id)}?sessionId=${encodeURIComponent(sessionId)}`, {
+    method: 'DELETE',
+  });
   renderDocs((await res.json()).docs || []);
 });
 
 async function uploadFile(file) {
   if (!file) return;
-  if (file.size > 4 * 1024 * 1024) { uploadStatus.textContent = '⚠️ File too large (max 4 MB).'; return; }
+  if (file.size > 4 * 1024 * 1024) {
+    uploadStatus.textContent = '⚠️ File too large (max 4 MB).';
+    return;
+  }
   uploadStatus.textContent = `Reading ${file.name}...`;
   const fd = new FormData();
   fd.append('sessionId', sessionId);
   fd.append('file', file);
   try {
     const res = await fetch(`/api/upload?sessionId=${encodeURIComponent(sessionId)}`, { method: 'POST', body: fd });
-    const data = await res.json().catch(() => ({ error: res.status === 413 ? 'File too large (max 4 MB).' : 'Upload failed. Please try again.' }));
+    const data = await res
+      .json()
+      .catch(() => ({ error: res.status === 413 ? 'File too large (max 4 MB).' : 'Upload failed. Please try again.' }));
     if (!res.ok) throw new Error(data.error);
     uploadStatus.textContent = `✅ Added ${data.doc.name} (${countOf(data.doc)}, ${data.doc.chunks} passages indexed)`;
     loadDocs();
@@ -53,38 +69,76 @@ async function uploadFile(file) {
   fileEl.value = '';
 }
 fileEl.addEventListener('change', () => uploadFile(fileEl.files[0]));
-['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
-['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
+['dragenter', 'dragover'].forEach((t) =>
+  drop.addEventListener(t, (e) => {
+    e.preventDefault();
+    drop.classList.add('over');
+  }),
+);
+['dragleave', 'drop'].forEach((t) =>
+  drop.addEventListener(t, (e) => {
+    e.preventDefault();
+    drop.classList.remove('over');
+  }),
+);
 drop.addEventListener('drop', (e) => uploadFile(e.dataTransfer.files[0]));
 
 // Answers can use simple markdown: **bold**, "- " or "1. " lists, blank lines between paragraphs.
 // Everything is escaped first and only fixed tags are added, so no HTML from an answer ever runs.
-const mdInline = (s) => s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>').replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, '$1<em>$2</em>');
+const mdInline = (s) =>
+  s
+    .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, '$1<em>$2</em>');
 const md = (src) => {
-  let out = ''; let list = null; let para = [];
-  const flush = () => { if (para.length) { out += `<p>${para.map(mdInline).join('<br>')}</p>`; para = []; } };
-  const close = () => { if (list) { out += `</${list}>`; list = null; } };
-  for (const raw of esc(src ?? '').replace(/\r/g, '').split('\n')) {
+  let out = '';
+  let list = null;
+  let para = [];
+  const flush = () => {
+    if (para.length) {
+      out += `<p>${para.map(mdInline).join('<br>')}</p>`;
+      para = [];
+    }
+  };
+  const close = () => {
+    if (list) {
+      out += `</${list}>`;
+      list = null;
+    }
+  };
+  for (const raw of esc(src ?? '')
+    .replace(/\r/g, '')
+    .split('\n')) {
     const line = raw.trim();
     const m = line.match(/^(?:([-*•])|(\d{1,2})[.)])\s+(.+)$/);
     if (m) {
       flush();
       const tag = m[1] ? 'ul' : 'ol';
-      if (list !== tag) { close(); out += `<${tag}>`; list = tag; }
+      if (list !== tag) {
+        close();
+        out += `<${tag}>`;
+        list = tag;
+      }
       out += `<li>${mdInline(m[3])}</li>`;
       continue;
     }
     close();
-    if (!line) { flush(); continue; }
+    if (!line) {
+      flush();
+      continue;
+    }
     const h = line.match(/^#{1,6}\s+(.+)$/);
     para.push(h ? `**${h[1].replace(/\*\*/g, '')}**` : line);
   }
-  flush(); close();
+  flush();
+  close();
   return out;
 };
 function formatAnswer(text, id) {
   // Citation markers [n] become buttons that jump to the excerpt they came from.
-  return md(text).replace(/\[(\d+)\]/g, `<button class="cite" data-target="${id}-src-$1" aria-label="Show source $1">$1</button>`);
+  return md(text).replace(
+    /\[(\d+)\]/g,
+    `<button class="cite" data-target="${id}-src-$1" aria-label="Show source $1">$1</button>`,
+  );
 }
 
 function addQuestion(text) {
@@ -93,7 +147,10 @@ function addQuestion(text) {
     // Keep the sample questions available: move the chips into a row above the question box.
     const chips = document.getElementById('suggest');
     const bar = document.getElementById('suggestBar');
-    if (chips && bar) { bar.appendChild(chips); bar.hidden = false; }
+    if (chips && bar) {
+      bar.appendChild(chips);
+      bar.hidden = false;
+    }
     welcome.remove();
   }
   const el = document.createElement('div');
@@ -116,9 +173,13 @@ function addAnswer(data) {
   const cited = data.sources.filter((s) => s.cited);
   const shown = cited.length ? cited : data.sources.slice(0, 3);
   el.innerHTML = `<div class="body">${formatAnswer(data.answer, id)}</div>
-    ${shown.length ? `<details class="sources" ${cited.length ? 'open' : ''}><summary>Sources (${shown.length})</summary>
+    ${
+      shown.length
+        ? `<details class="sources" ${cited.length ? 'open' : ''}><summary>Sources (${shown.length})</summary>
       ${shown.map((s) => `<div class="src" id="${id}-src-${s.n}"><div class="src-head">[${s.n}] ${esc(s.doc)} · ${esc(s.unit || 'page')} ${s.page}</div>${esc(s.text.length > 420 ? `${s.text.slice(0, 420)}...` : s.text)}</div>`).join('')}
-    </details>` : ''}`;
+    </details>`
+        : ''
+    }`;
   thread.appendChild(el);
   thread.scrollTop = thread.scrollHeight;
 }
@@ -136,7 +197,8 @@ thread.addEventListener('click', (e) => {
 async function ask(question) {
   question = question.trim();
   if (!question || busy) return;
-  busy = true; askBtn.disabled = true;
+  busy = true;
+  askBtn.disabled = true;
   addQuestion(question);
   qEl.value = '';
   const thinking = addThinking();
@@ -154,12 +216,27 @@ async function ask(question) {
   } catch (e) {
     thinking.innerHTML = `<div class="error-banner">⚠️ ${esc(e.message)}</div>`;
   } finally {
-    busy = false; askBtn.disabled = false; qEl.focus();
+    busy = false;
+    askBtn.disabled = false;
+    qEl.focus();
   }
 }
 
-form.addEventListener('submit', (e) => { e.preventDefault(); ask(qEl.value); });
-qEl.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(qEl.value); } });
-qEl.addEventListener('input', () => { qEl.style.height = 'auto'; qEl.style.height = `${qEl.scrollHeight}px`; });
-document.getElementById('suggest')?.addEventListener('click', (e) => { if (e.target.tagName === 'BUTTON') ask(e.target.textContent); });
+form.addEventListener('submit', (e) => {
+  e.preventDefault();
+  ask(qEl.value);
+});
+qEl.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    ask(qEl.value);
+  }
+});
+qEl.addEventListener('input', () => {
+  qEl.style.height = 'auto';
+  qEl.style.height = `${qEl.scrollHeight}px`;
+});
+document.getElementById('suggest')?.addEventListener('click', (e) => {
+  if (e.target.tagName === 'BUTTON') ask(e.target.textContent);
+});
 loadDocs();
