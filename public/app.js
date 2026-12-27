@@ -1,15 +1,24 @@
-const thread = document.getElementById('thread');
+// The page's own elements (all in index.html).
+const thread = /** @type {HTMLElement} */ (document.getElementById('thread'));
 const form = /** @type {HTMLFormElement} */ (document.getElementById('form'));
 const qEl = /** @type {HTMLTextAreaElement} */ (document.getElementById('q'));
 const askBtn = /** @type {HTMLButtonElement} */ (document.getElementById('askBtn'));
-const docsEl = document.getElementById('docs');
+const docsEl = /** @type {HTMLElement} */ (document.getElementById('docs'));
 const fileEl = /** @type {HTMLInputElement} */ (document.getElementById('file'));
-const drop = document.getElementById('drop');
-const uploadStatus = document.getElementById('uploadStatus');
+const drop = /** @type {HTMLElement} */ (document.getElementById('drop'));
+const uploadStatus = /** @type {HTMLElement} */ (document.getElementById('uploadStatus'));
+/** The questions and answers so far, sent with each question for follow-ups. @type {{ role: 'user' | 'assistant', content: string }[]} */
 const history = [];
+
+/**
+ * What the API sends back (server.js).
+ * @typedef {{ id: string, name: string, pages: number, unit: 'page' | 'section', chunks: number, sample: boolean }} DocInfo
+ * @typedef {{ answer: string, sources: Source[] }} Answer
+ */
 let busy = false;
 
 const newId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
+/** @type {string} */
 let sessionId;
 try {
   sessionId = sessionStorage.getItem('docs-session') || newId();
@@ -18,10 +27,19 @@ try {
   sessionId = newId();
 }
 
+/** "3 pages" / "1 section". @param {{ pages: number, unit: string }} d */
 const countOf = (d) => `${d.pages} ${d.unit === 'section' ? 'section' : 'page'}${d.pages === 1 ? '' : 's'}`;
+/** @param {unknown} s */
 const esc = (s) =>
-  String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  String(s).replace(
+    /[&<>"']/g,
+    (c) =>
+      /** @type {Record<string, string>} */ ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[
+        c
+      ],
+  );
 
+/** @param {DocInfo[]} docs */
 function renderDocs(docs) {
   docsEl.innerHTML =
     docs
@@ -45,6 +63,7 @@ docsEl.addEventListener('click', async (e) => {
   renderDocs((await res.json()).docs || []);
 });
 
+/** @param {File | undefined} file */
 async function uploadFile(file) {
   if (!file) return;
   if (file.size > 4 * 1024 * 1024) {
@@ -64,11 +83,11 @@ async function uploadFile(file) {
     uploadStatus.textContent = `✅ Added ${data.doc.name} (${countOf(data.doc)}, ${data.doc.chunks} passages indexed)`;
     loadDocs();
   } catch (e) {
-    uploadStatus.textContent = `⚠️ ${e.message}`;
+    uploadStatus.textContent = `⚠️ ${/** @type {Error} */ (e).message}`;
   }
   fileEl.value = '';
 }
-fileEl.addEventListener('change', () => uploadFile(fileEl.files[0]));
+fileEl.addEventListener('change', () => uploadFile(/** @type {FileList} */ (fileEl.files)[0]));
 ['dragenter', 'dragover'].forEach((t) =>
   drop.addEventListener(t, (e) => {
     e.preventDefault();
@@ -81,17 +100,21 @@ fileEl.addEventListener('change', () => uploadFile(fileEl.files[0]));
     drop.classList.remove('over');
   }),
 );
-drop.addEventListener('drop', (e) => uploadFile(e.dataTransfer.files[0]));
+drop.addEventListener('drop', (e) => uploadFile(/** @type {DataTransfer} */ (e.dataTransfer).files[0]));
 
 // Answers can use simple markdown: **bold**, "- " or "1. " lists, blank lines between paragraphs.
 // Everything is escaped first and only fixed tags are added, so no HTML from an answer ever runs.
+/** @param {string} s */
 const mdInline = (s) =>
   s
     .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, '$1<em>$2</em>');
+/** @param {string | null | undefined} src */
 const md = (src) => {
   let out = '';
+  /** @type {'ul' | 'ol' | null} */
   let list = null;
+  /** @type {string[]} */
   let para = [];
   const flush = () => {
     if (para.length) {
@@ -133,6 +156,7 @@ const md = (src) => {
   close();
   return out;
 };
+/** @param {string} text @param {string} id */
 function formatAnswer(text, id) {
   // Citation markers [n] become buttons that jump to the excerpt they came from.
   return md(text).replace(
@@ -141,6 +165,7 @@ function formatAnswer(text, id) {
   );
 }
 
+/** @param {string} text */
 function addQuestion(text) {
   const welcome = thread.querySelector('.welcome');
   if (welcome) {
@@ -166,6 +191,7 @@ function addThinking() {
   thread.scrollTop = thread.scrollHeight;
   return el;
 }
+/** @param {Answer} data */
 function addAnswer(data) {
   const id = `a${Date.now()}`;
   const el = document.createElement('div');
@@ -188,12 +214,13 @@ thread.addEventListener('click', (e) => {
   if (!target) return;
   const src = document.getElementById(target);
   if (!src) return;
-  src.closest('details').open = true;
+  /** @type {HTMLDetailsElement} */ (src.closest('details')).open = true;
   src.scrollIntoView({ behavior: 'smooth', block: 'center' });
   src.classList.add('flash');
   setTimeout(() => src.classList.remove('flash'), 1200);
 });
 
+/** @param {string} question */
 async function ask(question) {
   question = question.trim();
   if (!question || busy) return;
@@ -208,13 +235,14 @@ async function ask(question) {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ sessionId, question, history }),
     });
+    /** @type {Answer & { error?: string }} */
     const data = await res.json();
     if (!res.ok) throw new Error(data.error);
     thinking.remove();
     addAnswer(data);
     history.push({ role: 'user', content: question }, { role: 'assistant', content: data.answer });
   } catch (e) {
-    thinking.innerHTML = `<div class="error-banner">⚠️ ${esc(e.message)}</div>`;
+    thinking.innerHTML = `<div class="error-banner">⚠️ ${esc(/** @type {Error} */ (e).message)}</div>`;
   } finally {
     busy = false;
     askBtn.disabled = false;
@@ -238,6 +266,6 @@ qEl.addEventListener('input', () => {
 });
 document.getElementById('suggest')?.addEventListener('click', (e) => {
   const clicked = /** @type {HTMLElement} */ (e.target);
-  if (clicked.tagName === 'BUTTON') ask(clicked.textContent);
+  if (clicked.tagName === 'BUTTON') ask(/** @type {string} */ (clicked.textContent));
 });
 loadDocs();

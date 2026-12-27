@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const { SKIP, req, exportsVercelApp, setup } = require('./helpers');
 
 // Minimal valid one-page PDF with real text, built by hand so the test needs no extra packages.
+/** @param {string[]} lines */
 function makePdf(lines) {
   const content = `BT /F1 12 Tf 72 720 Td 16 TL ${lines.map((l) => `(${l.replace(/[()\\]/g, '\\$&')}) Tj T*`).join(' ')} ET`;
   const objs = [
@@ -16,6 +17,7 @@ function makePdf(lines) {
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
   ];
   let pdf = '%PDF-1.4\n';
+  /** @type {number[]} */
   const offsets = [];
   objs.forEach((o, i) => {
     offsets.push(Buffer.byteLength(pdf));
@@ -32,7 +34,9 @@ test('exports its Express app and does not listen when VERCEL is set', () => {
 });
 
 describe('Docs chat', { skip: SKIP }, () => {
+  /** @type {Awaited<ReturnType<typeof setup>>} */
   let h;
+  /** @type {number} */
   let P;
   before(async () => {
     h = await setup({ dashboard: true });
@@ -62,8 +66,8 @@ describe('Docs chat', { skip: SKIP }, () => {
     });
     assert.equal(r.status, 200);
     assert.match(r.data.sources[0].text, /Rent is due on the 1st/);
-    assert.ok(r.data.sources.find((s) => s.n === 1).cited);
-    assert.match(h.mock.calls.at(-1).body.messages.at(-1).content, /DOCUMENT EXCERPTS/);
+    assert.ok(r.data.sources.find((/** @type {Source} */ s) => s.n === 1).cited);
+    assert.match(h.mock.lastCall().body.messages.at(-1).content, /DOCUMENT EXCERPTS/);
   });
 
   test('upload a PDF, it is indexed and searchable', async () => {
@@ -99,7 +103,7 @@ describe('Docs chat', { skip: SKIP }, () => {
     const { port } = await h.startApp();
     const r = await req(port, '/api/docs?sessionId=d1');
     assert.deepEqual(
-      r.data.docs.map((d) => d.name),
+      r.data.docs.map((/** @type {{ name: string }} */ d) => d.name),
       ['Tenant Handbook (sample).md', 'staff-policy.pdf'],
     );
     const a = await req(port, '/api/ask', {
@@ -150,7 +154,7 @@ describe('Docs chat', { skip: SKIP }, () => {
       method: 'POST',
       body: { sessionId: 'd9', question: 'Is there parking space?' },
     });
-    const top = a.data.sources.find((x) => x.doc === 'rules.txt');
+    const top = a.data.sources.find((/** @type {Source} */ x) => x.doc === 'rules.txt');
     assert.equal(top.unit, 'section');
     assert.ok(top.page >= 2);
   });

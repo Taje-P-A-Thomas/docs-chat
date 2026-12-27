@@ -1,8 +1,20 @@
 // Hand-written sample-mode answers for the built-in Tenant Handbook, used by demo.js.
 // Each line lists the handbook phrases (needles) that back it up. A line is kept only when at least
 // one of its needles is in a returned excerpt, and it cites every excerpt that holds one.
+/**
+ * One line of an answer and the handbook phrases that back it up.
+ * @typedef {{ text: string, needles: string[] }} AnswerLine
+ */
+/**
+ * A handbook topic: the questions it answers, its lines (the first is the lead), and an optional
+ * lead for particular questions (it gets the question in lower case).
+ * @typedef {{ id: string, match: RegExp[], lines: AnswerLine[], lead?: (q: string) => AnswerLine | null }} Topic
+ */
+
+/** @param {string} text @param {...string} needles @returns {AnswerLine} */
 const L = (text, ...needles) => ({ text, needles });
 
+/** @type {Topic[]} */
 const TOPICS = [
   {
     id: 'wifi',

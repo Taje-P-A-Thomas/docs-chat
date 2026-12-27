@@ -18,6 +18,7 @@ const MAX_UPLOADS = 3;
 const MAX_FILE_MB = 4; // Vercel accepts request bodies up to 4.5 MB
 
 // ---------- Built-in sample document ----------
+/** @returns {SavedDoc} */
 function loadSample() {
   const raw = fs.readFileSync(path.join(__dirname, 'sample', 'tenant-handbook.md'), 'utf8');
   const pages = raw.split(/\n---\n/);
@@ -34,7 +35,12 @@ const SAMPLE = loadSample();
 
 // ---------- Sessions (each browser's documents, saved in Postgres for 2 hours) ----------
 // The built-in sample isn't saved with each session: it's stored as { id: 'sample' } and filled in on load.
+/** @type {Sessions<DocsSession>} */
 const sessions = createSessions(APP_ID); // id -> { docs: [], lastSeen }
+/**
+ * This browser's session (created with the sample on first use).
+ * @param {unknown} id
+ */
 async function getSession(id) {
   if (!id || typeof id !== 'string' || id.length > 64) {
     throw Object.assign(new Error('Missing sessionId.'), { status: 400 });
@@ -44,28 +50,38 @@ async function getSession(id) {
   s.lastSeen = Date.now();
   return s;
 }
-const docsOf = (s) => s.docs.map((d) => (d.id === 'sample' ? SAMPLE : d));
+/** The session's documents, with the sample filled in. @param {DocsSession} s @returns {SavedDoc[]} */
+const docsOf = (s) => s.docs.map((d) => (d.id === 'sample' ? SAMPLE : /** @type {SavedDoc} */ (d)));
+/** @param {DocsSession} s @param {SavedDoc[]} docs */
 function setDocs(s, docs) {
   s.docs = docs.map((d) => (d.sample ? { id: 'sample' } : d));
 }
 
 // Search indexes are rebuilt from the saved text and cached per instance for a few sessions.
+/** @type {Map<string, import('./lib/search').KeywordIndex<IndexedChunk>>} */
 const indexes = new Map(); // "sessionId|docIds" -> BM25Index
+/**
+ * @param {string} sessionId
+ * @param {DocsSession} s
+ * @returns {import('./lib/search').KeywordIndex<IndexedChunk>}
+ */
 function indexFor(sessionId, s) {
   const docs = docsOf(s);
   const key = `${sessionId}|${docs.map((d) => d.id).join(',')}`;
-  if (!indexes.has(key)) {
-    const ix = new BM25Index();
+  let ix = indexes.get(key);
+  if (!ix) {
+    ix = new BM25Index();
     ix.add(
       docs.flatMap((d) =>
         d.chunks.map((c, i) => ({ ...c, docId: d.id, docName: d.name, unit: d.unit || 'page', chunkNo: i })),
       ),
     );
     indexes.set(key, ix);
-    while (indexes.size > 50) indexes.delete(indexes.keys().next().value);
+    while (indexes.size > 50) indexes.delete(/** @type {string} */ (indexes.keys().next().value));
   }
-  return indexes.get(key);
+  return ix;
 }
+/** A document as the page lists it (no text). @param {SavedDoc} d */
 const publicDoc = (d) => ({
   id: d.id,
   name: d.name,
@@ -78,10 +94,15 @@ const publicDoc = (d) => ({
 // Text files have no real pages. Page breaks the file does have (form feeds, or "---" lines in markdown)
 // are used as pages; otherwise the text is cut into numbered sections (~1,500 characters, at paragraph
 // breaks or headings), and citations say "section 3" rather than pretending everything is on page 1.
+/**
+ * @param {string} raw
+ * @returns {{ pages: string[], unit: 'page' | 'section' }}
+ */
 function textPages(raw) {
   const text = String(raw).replace(/\r\n?/g, '\n');
   const pages = text.split(/\f|\n[ \t]*-{3,}[ \t]*\n/).filter((p) => p.trim());
   if (pages.length > 1) return { pages, unit: 'page' };
+  /** @type {string[]} */
   const sections = [];
   let buf = '';
   for (const para of text.split(/\n\s*\n/)) {
@@ -100,6 +121,11 @@ function textPages(raw) {
   return { pages: sections.length ? sections : [''], unit: 'section' };
 }
 
+/**
+ * The text of an uploaded PDF (one string per page) or text file.
+ * @param {Express.Multer.File} file
+ * @returns {Promise<{ pages: string[], unit: 'page' | 'section' }>}
+ */
 async function extractPages(file) {
   const ext = path.extname(file.originalname).toLowerCase();
   if (ext === '.pdf' || file.mimetype === 'application/pdf') {
@@ -136,6 +162,7 @@ app.get('/api/docs', async (req, res, next) => {
   }
 });
 
+/** multer's upload, answering 413 when the file is too large. @type {import('express').RequestHandler} */
 const uploadFile = (req, res, next) =>
   upload.single('file')(req, res, (err) => {
     if (err?.code === 'LIMIT_FILE_SIZE')
@@ -152,6 +179,7 @@ app.post('/api/upload', rateLimit({ max: 15 }), uploadFile, async (req, res, nex
     const chunks = chunkPages(pages);
     if (!chunks.length)
       return res.status(422).json({ error: "Couldn't find any text in that file. Scanned PDFs need OCR first." });
+    /** @type {SavedDoc} */
     const doc = {
       id: crypto.randomUUID(),
       name: req.file.originalname.slice(0, 120),
@@ -162,7 +190,8 @@ app.post('/api/upload', rateLimit({ max: 15 }), uploadFile, async (req, res, nex
     s.docs.push(doc);
     report(APP_ID, 'doc_uploaded', { pages: doc.pages });
     res.json({ doc: publicDoc(doc) });
-  } catch (e) {
+  } catch (caught) {
+    const e = /** @type {HttpError} */ (caught);
     if (e.code === 'LIMIT_FILE_SIZE') {
       e.status = 413;
       e.message = `File too large (max ${MAX_FILE_MB} MB).`;
@@ -201,6 +230,7 @@ app.post('/api/ask', rateLimit(), async (req, res, next) => {
     const hist = Array.isArray(history) ? history : [];
     const prevQ = [...hist].reverse().find((h) => h && h.role === 'user')?.content || '';
     const hits = indexFor(sessionId, s).search(`${q} ${q} ${String(prevQ).slice(0, 500)}`, 6);
+    /** @type {Source[]} */
     const sources = hits.map((h, i) => ({
       n: i + 1,
       doc: h.doc.docName,
