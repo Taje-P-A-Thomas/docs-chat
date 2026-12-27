@@ -37,9 +37,7 @@ const SAMPLE = loadSample();
 const sessions = createSessions(APP_ID); // id -> { docs: [], lastSeen }
 async function getSession(id) {
   if (!id || typeof id !== 'string' || id.length > 64) {
-    const err = new Error('Missing sessionId.');
-    err.status = 400;
-    throw err;
+    throw Object.assign(new Error('Missing sessionId.'), { status: 400 });
   }
   let s = await sessions.get(id);
   if (!s) s = sessions.set(id, { docs: [{ id: 'sample' }] });
@@ -110,9 +108,7 @@ async function extractPages(file) {
     const { getDocumentProxy, extractText } = await import('unpdf');
     const pdf = await getDocumentProxy(new Uint8Array(file.buffer));
     if (pdf.numPages > 300) {
-      const err = new Error('That PDF has more than 300 pages. Upload a shorter one.');
-      err.status = 400;
-      throw err;
+      throw Object.assign(new Error('That PDF has more than 300 pages. Upload a shorter one.'), { status: 400 });
     }
     const { text } = await extractText(pdf, { mergePages: false });
     return { pages: text, unit: 'page' };
@@ -120,9 +116,7 @@ async function extractPages(file) {
   if (['.txt', '.md', '.csv'].includes(ext) || (file.mimetype || '').startsWith('text/')) {
     return textPages(file.buffer.toString('utf8'));
   }
-  const err = new Error('Unsupported file type. Upload a PDF, TXT, MD or CSV file.');
-  err.status = 400;
-  throw err;
+  throw Object.assign(new Error('Unsupported file type. Upload a PDF, TXT, MD or CSV file.'), { status: 400 });
 }
 
 // ---------- HTTP ----------

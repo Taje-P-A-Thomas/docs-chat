@@ -1,9 +1,9 @@
 const thread = document.getElementById('thread');
-const form = document.getElementById('form');
-const qEl = document.getElementById('q');
-const askBtn = document.getElementById('askBtn');
+const form = /** @type {HTMLFormElement} */ (document.getElementById('form'));
+const qEl = /** @type {HTMLTextAreaElement} */ (document.getElementById('q'));
+const askBtn = /** @type {HTMLButtonElement} */ (document.getElementById('askBtn'));
 const docsEl = document.getElementById('docs');
-const fileEl = document.getElementById('file');
+const fileEl = /** @type {HTMLInputElement} */ (document.getElementById('file'));
 const drop = document.getElementById('drop');
 const uploadStatus = document.getElementById('uploadStatus');
 const history = [];
@@ -37,7 +37,7 @@ async function loadDocs() {
   renderDocs((await res.json()).docs || []);
 }
 docsEl.addEventListener('click', async (e) => {
-  const id = e.target.dataset?.id;
+  const id = /** @type {HTMLElement} */ (e.target).dataset?.id;
   if (!id) return;
   const res = await fetch(`/api/docs/${encodeURIComponent(id)}?sessionId=${encodeURIComponent(sessionId)}`, {
     method: 'DELETE',
@@ -184,7 +184,7 @@ function addAnswer(data) {
   thread.scrollTop = thread.scrollHeight;
 }
 thread.addEventListener('click', (e) => {
-  const target = e.target.dataset?.target;
+  const target = /** @type {HTMLElement} */ (e.target).dataset?.target;
   if (!target) return;
   const src = document.getElementById(target);
   if (!src) return;
@@ -237,6 +237,7 @@ qEl.addEventListener('input', () => {
   qEl.style.height = `${qEl.scrollHeight}px`;
 });
 document.getElementById('suggest')?.addEventListener('click', (e) => {
-  if (e.target.tagName === 'BUTTON') ask(e.target.textContent);
+  const clicked = /** @type {HTMLElement} */ (e.target);
+  if (clicked.tagName === 'BUTTON') ask(clicked.textContent);
 });
 loadDocs();
