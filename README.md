@@ -19,7 +19,7 @@ Part of Tajé Thomas's AI portfolio. Powered by Claude.
 - Each visitor's uploads are kept with their session in Postgres for 2 hours, then removed (max 3 files, 4 MB each, the most Vercel accepts in one request). The original files are not kept, only their text.
 - Supports PDF, TXT, MD and CSV. Scanned PDFs need OCR first.
 - Answers show bullet lists and bold properly (escaped first, so no HTML from an answer runs).
-- PDF citations give the real page. Text files have no pages, so they're cut into numbered sections (or split on the file's own page breaks) and citations say "section 3" instead of "page 1".
+- PDF citations give the real page. Text files have no pages, so they're cut into numbered sections (or split on the file's own page breaks) and citations name the section and the exact lines ("section 3 · lines 41–68") instead of "page 1".
 
 ## Demo mode and shared interface
 
