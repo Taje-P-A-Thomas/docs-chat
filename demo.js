@@ -52,7 +52,7 @@ function parseRequest(body) {
   /** @type {Excerpt[]} */
   const excerpts = [];
   if (!/^NO RELEVANT EXCERPTS FOUND/.test(ctx.trim())) {
-    const heads = [...ctx.matchAll(/^\[(\d+)\] \((.*), (?:page|section) (\d+)\)$/gm)];
+    const heads = [...ctx.matchAll(/^\[(\d+)\] \((.*), (?:page|section) (\d+)(?:, lines? [\d–]+)?\)$/gm)];
     heads.forEach((m, i) => {
       // matchAll always gives each match its index.
       const start = /** @type {number} */ (m.index) + m[0].length;

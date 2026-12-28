@@ -157,6 +157,8 @@ describe('Docs chat', { skip: SKIP }, () => {
     const top = a.data.sources.find((/** @type {Source} */ x) => x.doc === 'rules.txt');
     assert.equal(top.unit, 'section');
     assert.ok(top.page >= 2);
+    // The parking section starts on line 5 of the file, so the citation points there, not at line 1.
+    assert.ok(Array.isArray(top.lines) && top.lines[0] >= 5 && top.lines[1] >= top.lines[0], JSON.stringify(top.lines));
   });
 
   test('reports questions to the dashboard', async () => {

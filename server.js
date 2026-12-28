@@ -96,7 +96,7 @@ const publicDoc = (d) => ({
 // breaks or headings), and citations say "section 3" rather than pretending everything is on page 1.
 /**
  * @param {string} raw
- * @returns {{ pages: string[], unit: 'page' | 'section' }}
+ * @returns {{ pages: string[], unit: 'page' | 'section', lines?: [number, number][] }}
  */
 function textPages(raw) {
   const text = String(raw).replace(/\r\n?/g, '\n');
@@ -118,13 +118,34 @@ function textPages(raw) {
     buf = buf ? `${buf}\n\n${para}` : para;
   }
   if (buf.trim()) sections.push(buf);
-  return { pages: sections.length ? sections : [''], unit: 'section' };
+  return { pages: sections.length ? sections : [''], unit: 'section', lines: sectionLines(text, sections) };
+}
+
+/**
+ * The first and last line of each section in the file, so a citation can point at exact lines.
+ * @param {string} text the whole file
+ * @param {string[]} sections its sections, in order
+ * @returns {[number, number][]}
+ */
+function sectionLines(text, sections) {
+  const lineAt = (/** @type {number} */ i) => text.slice(0, i).split('\n').length;
+  let from = 0;
+  return sections.map((sec) => {
+    const body = sec.trim();
+    const at = text.indexOf(body.slice(0, 60), from);
+    const start = at >= 0 ? at : from;
+    const tail = body.slice(-60);
+    const endAt = text.indexOf(tail, start);
+    const end = endAt >= 0 ? endAt + tail.length : start + body.length;
+    from = end;
+    return [lineAt(start), lineAt(Math.max(start, end - 1))];
+  });
 }
 
 /**
  * The text of an uploaded PDF (one string per page) or text file.
  * @param {Express.Multer.File} file
- * @returns {Promise<{ pages: string[], unit: 'page' | 'section' }>}
+ * @returns {Promise<{ pages: string[], unit: 'page' | 'section', lines?: [number, number][] }>}
  */
 async function extractPages(file) {
   const ext = path.extname(file.originalname).toLowerCase();
@@ -144,6 +165,12 @@ async function extractPages(file) {
   }
   throw Object.assign(new Error('Unsupported file type. Upload a PDF, TXT, MD or CSV file.'), { status: 400 });
 }
+
+/** ", lines 12–30" for a text-file excerpt, or nothing. @param {{ lines?: [number, number] }} src */
+const linesOf = (src) =>
+  src.lines
+    ? `, ${src.lines[0] === src.lines[1] ? `line ${src.lines[0]}` : `lines ${src.lines[0]}–${src.lines[1]}`}`
+    : '';
 
 // ---------- HTTP ----------
 const app = express();
@@ -175,8 +202,8 @@ app.post('/api/upload', rateLimit({ max: 15 }), uploadFile, async (req, res, nex
     if (!req.file) return res.status(400).json({ error: 'No file received.' });
     if (docsOf(s).filter((d) => !d.sample).length >= MAX_UPLOADS)
       return res.status(400).json({ error: `Demo limit: ${MAX_UPLOADS} uploaded files. Remove one first.` });
-    const { pages, unit } = await extractPages(req.file);
-    const chunks = chunkPages(pages);
+    const { pages, unit, lines } = await extractPages(req.file);
+    const chunks = chunkPages(pages).map((c) => (lines?.[c.page - 1] ? { ...c, lines: lines[c.page - 1] } : c));
     if (!chunks.length)
       return res.status(422).json({ error: "Couldn't find any text in that file. Scanned PDFs need OCR first." });
     /** @type {SavedDoc} */
@@ -236,12 +263,15 @@ app.post('/api/ask', rateLimit(), async (req, res, next) => {
       doc: h.doc.docName,
       page: h.doc.page,
       unit: h.doc.unit || 'page',
+      ...(h.doc.lines ? { lines: h.doc.lines } : {}),
       text: h.doc.text,
       score: Number(h.score.toFixed(2)),
     }));
 
     const context = sources.length
-      ? sources.map((src) => `[${src.n}] (${src.doc}, ${src.unit} ${src.page})\n${src.text}`).join('\n\n')
+      ? sources
+          .map((src) => `[${src.n}] (${src.doc}, ${src.unit} ${src.page}${linesOf(src)})\n${src.text}`)
+          .join('\n\n')
       : 'NO RELEVANT EXCERPTS FOUND.';
 
     const system = `You answer questions using ONLY the document excerpts provided.

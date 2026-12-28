@@ -202,7 +202,7 @@ function addAnswer(data) {
     ${
       shown.length
         ? `<details class="sources" ${cited.length ? 'open' : ''}><summary>Sources (${shown.length})</summary>
-      ${shown.map((s) => `<div class="src" id="${id}-src-${s.n}"><div class="src-head">[${s.n}] ${esc(s.doc)} · ${esc(s.unit || 'page')} ${s.page}</div>${esc(s.text.length > 420 ? `${s.text.slice(0, 420)}...` : s.text)}</div>`).join('')}
+      ${shown.map((s) => `<div class="src" id="${id}-src-${s.n}"><div class="src-head">[${s.n}] ${esc(s.doc)} · ${esc(s.unit || 'page')} ${s.page}${s.lines ? (s.lines[0] === s.lines[1] ? ` · line ${s.lines[0]}` : ` · lines ${s.lines[0]}–${s.lines[1]}`) : ''}</div>${esc(s.text.length > 420 ? `${s.text.slice(0, 420)}...` : s.text)}</div>`).join('')}
     </details>`
         : ''
     }`;

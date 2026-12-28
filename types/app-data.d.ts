@@ -5,6 +5,8 @@
 interface DocChunk {
   page: number;
   text: string;
+  /** For a text file: the first and last line of the section the chunk is in. */
+  lines?: [number, number];
 }
 
 /** A document a visitor uploaded, or the built-in sample. */
@@ -39,6 +41,8 @@ interface Source {
   doc: string;
   page: number;
   unit: 'page' | 'section';
+  /** For a text file: the first and last line the excerpt's section covers. */
+  lines?: [number, number];
   text: string;
   score: number;
   cited?: boolean;
