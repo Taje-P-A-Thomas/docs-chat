@@ -8,8 +8,9 @@ const crypto = require('crypto');
 const { MODEL, getClient, textOf, errorHandler, useDemo, aiStatus } = require('./lib/claude');
 useDemo(require('./demo'));
 const { rateLimit } = require('./lib/ratelimit');
+const { accountMiddleware, accountRoutes } = require('./lib/account-routes');
 const { report } = require('./lib/dashboard');
-const { createSessions, dataMiddleware } = require('./lib/store');
+const { createSessions, dataMiddleware, currentWorkspace } = require('./lib/store');
 const { chunkPages, BM25Index } = require('./lib/search');
 
 const APP_ID = 'docs-chat';
@@ -34,17 +35,31 @@ function loadSample() {
 const SAMPLE = loadSample();
 
 // ---------- Sessions (each browser's documents, saved in Postgres for 2 hours) ----------
+// A signed-in member's documents are kept in their own workspace instead, with no time limit, and
+// are the same on every device they sign in on.
 // The built-in sample isn't saved with each session: it's stored as { id: 'sample' } and filled in on load.
 /** @type {Sessions<DocsSession>} */
-const sessions = createSessions(APP_ID); // id -> { docs: [], lastSeen }
+const sessions = createSessions(APP_ID, { perAccount: true }); // id -> { docs: [], lastSeen }
+const MEMBER_SESSION = 'documents';
 /**
- * This browser's session (created with the sample on first use).
+ * The session id this request uses: the page's own id when signed out, or the member's documents.
  * @param {unknown} id
  */
-async function getSession(id) {
+function sessionIdFor(id) {
+  if (currentWorkspace()) return MEMBER_SESSION;
   if (!id || typeof id !== 'string' || id.length > 64) {
     throw Object.assign(new Error('Missing sessionId.'), { status: 400 });
   }
+  return id;
+}
+/** The key for this session's search index (one per member, else one per browser session). @param {string} id */
+const indexKeyFor = (id) => (currentWorkspace() ? `user:${currentWorkspace()}` : id);
+/**
+ * This browser's session (created with the sample on first use).
+ * @param {unknown} rawId
+ */
+async function getSession(rawId) {
+  const id = sessionIdFor(rawId);
   let s = await sessions.get(id);
   if (!s) s = sessions.set(id, { docs: [{ id: 'sample' }] });
   s.lastSeen = Date.now();
@@ -178,6 +193,9 @@ app.set('trust proxy', 1);
 app.use(express.json({ limit: '100kb' }));
 app.use(express.static(path.join(__dirname, 'public'))); // local only: on Vercel, public/ is served by the CDN
 app.get('/api/ai-status', (req, res) => res.json(aiStatus()));
+// Accounts: who is signed in (before the data, so a member's request loads their own workspace).
+app.use(accountMiddleware(APP_ID));
+app.use('/api/account', accountRoutes(APP_ID));
 app.use(dataMiddleware());
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_FILE_MB * 1024 * 1024, files: 1 } });
 
@@ -256,7 +274,7 @@ app.post('/api/ask', rateLimit(), async (req, res, next) => {
     // Retrieve with the question plus the previous question, so follow-ups like "what about pets?" work.
     const hist = Array.isArray(history) ? history : [];
     const prevQ = [...hist].reverse().find((h) => h && h.role === 'user')?.content || '';
-    const hits = indexFor(sessionId, s).search(`${q} ${q} ${String(prevQ).slice(0, 500)}`, 6);
+    const hits = indexFor(indexKeyFor(String(sessionId)), s).search(`${q} ${q} ${String(prevQ).slice(0, 500)}`, 6);
     /** @type {Source[]} */
     const sources = hits.map((h, i) => ({
       n: i + 1,

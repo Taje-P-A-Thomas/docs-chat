@@ -269,7 +269,7 @@
     color 0.15s;
 }
 .cite:hover {
-  background: var(--brand);
+  background: var(--brand-2);
   color: #fff;
 }
 .sources {
