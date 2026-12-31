@@ -10,7 +10,16 @@ Part of Tajé Thomas's AI portfolio. Powered by Claude.
 **Portfolio pillar:** AI & Software Systems  
 **More of my work:** [all projects](https://github.com/Taje-P-A-Thomas?tab=repositories)
 
-![Screenshot](docs/screenshot.jpg)
+## Screenshots
+
+![Your library with the sample tenant handbook loaded](docs/screenshots/home.jpg)
+_Your library with the sample tenant handbook loaded._
+
+![A cited answer, with the source passages it came from](docs/screenshots/answer.jpg)
+_A cited answer, with the source passages it came from._
+
+![The account panel for the shared demo account](docs/screenshots/account.jpg)
+_The account panel for the shared demo account._
 
 ## How it works
 
