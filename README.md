@@ -4,7 +4,7 @@
 
 Upload a PDF or text file and ask questions in plain English. Every answer cites the exact passage it came from, and Claude says so when the answer isn't in the documents. A sample tenant handbook (Lignum Vitae Court, fictional) is loaded so visitors can try it straight away.
 
-Part of Tajé Thomas's AI portfolio. Powered by Claude.
+Part of Tajé Thomas's AI portfolio. Designed and Developed by Tajé Pierre André Thomas. Powered by Claude.
 
 **Live demo:** https://taje-docs-chat.vercel.app  
 **Portfolio pillar:** AI & Software Systems  

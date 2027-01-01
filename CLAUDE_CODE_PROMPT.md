@@ -10,7 +10,7 @@ Build a Node 20+ Express app: "chat with your documents" (retrieval-augmented ge
 - Chunk pages into ~900-character overlapping chunks, index with a small BM25 implementation, send the top 6 chunks to Claude numbered [1]..[n], and require citations. If the answer isn't in the excerpts, say so.
 - Ship a sample tenant handbook (fictional apartment complex in Kingston) preloaded for every session.
 - Use @anthropic-ai/sdk with ANTHROPIC_API_KEY and CLAUDE_MODEL. Report doc_uploaded and doc_question events to the dashboard (DASHBOARD_URL, DASHBOARD_KEY). Rate limit, GET /health.
-- Footer: "Built by Tajé Thomas · AI automation portfolio".
+- Footer: "Designed and Developed by Tajé Pierre André Thomas · AI automation portfolio".
 
 Project conventions:
 - No frontend framework or build step. Static files are served from /public.
